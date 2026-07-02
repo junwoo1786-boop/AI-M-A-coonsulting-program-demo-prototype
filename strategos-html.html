@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>STRATEGOS v1.0 — Enterprise AI Simulation Platform</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  :root{
+    --bg:#0a0f1e;--surface:#0f172a;--border:#1e293b;
+    --text:#f1f5f9;--muted:#64748b;--dim:#475569;
+    --accent:#3b82f6;
+  }
+  body{font-family:Inter,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh}
+  ::-webkit-scrollbar{width:4px;height:4px}
+  ::-webkit-scrollbar-track{background:var(--bg)}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px}
+
+  /* ── 레이아웃 */
+  #setup{display:flex;align-items:center;justify-content:center;min-height:100vh}
+  #app{display:none;flex-direction:column;min-height:100vh}
+
+  /* ── 헤더 */
+  header{background:linear-gradient(135deg,#0f172a,#1e293b);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px}
+  .hd-left{display:flex;align-items:center;gap:14px}
+  .hd-icon{width:42px;height:42px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px}
+  .hd-title{font-size:18px;font-weight:800;letter-spacing:-0.5px}
+  .hd-sub{font-size:11px;color:var(--muted)}
+  .hd-right{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+  .kpi-badge{text-align:right}
+  .kpi-badge .kl{font-size:9px;color:var(--dim);letter-spacing:1px}
+  .kpi-badge .kv{font-size:15px;font-weight:700}
+  .btn-edit{background:transparent;border:1px solid #334155;color:var(--muted);padding:6px 12px;border-radius:6px;font-size:11px;cursor:pointer}
+
+  /* ── 탭 */
+  nav{background:var(--surface);border-bottom:1px solid var(--border);padding:0 28px;display:flex;gap:0;overflow-x:auto}
+  .tab-btn{background:none;border:none;border-bottom:2px solid transparent;color:var(--muted);padding:12px 22px;font-size:13px;cursor:pointer;white-space:nowrap;transition:all .2s;font-family:inherit}
+  .tab-btn.active{color:var(--text);font-weight:700}
+  .tab-count{margin-left:auto;padding:10px 0;display:flex;align-items:center;gap:10px}
+  .tab-count span:first-child{font-size:10px;color:#334155}
+  .tab-count .cnt{font-size:16px;font-weight:700}
+
+  /* ── 콘텐츠 */
+  #content{flex:1;padding:24px 28px;overflow:auto}
+
+  /* ── 카드 */
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:18px;position:relative;overflow:hidden}
+  .card::before{content:"";position:absolute;top:0;left:0;right:0;height:2px}
+  .card-label{font-size:11px;color:var(--muted);margin-bottom:4px}
+  .card-value{font-size:26px;font-weight:800;line-height:1.1}
+  .card-sub{font-size:10px;color:var(--dim);margin-top:3px}
+
+  /* ── 그리드 */
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .col13{grid-column:1/4}
+  .col14{grid-column:1/4}
+  .col34{grid-column:3/5}
+  .col12{grid-column:1/3}
+
+  /* ── 슬라이더 */
+  input[type=range]{width:100%;height:4px;cursor:pointer}
+  input[type=text],input[type=number]{width:100%;background:var(--bg);border:1px solid #1e293b;color:var(--text);padding:10px 14px;border-radius:8px;font-size:12px;outline:none;font-family:inherit}
+
+  /* ── 버튼 */
+  .btn-primary{border:none;color:#fff;padding:11px 22px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:opacity .2s}
+  .btn-primary:hover{opacity:.85}
+  .btn-secondary{background:transparent;border:1px solid var(--border);color:var(--muted);padding:8px 12px;border-radius:6px;font-size:11px;cursor:pointer;font-family:inherit;text-align:left;width:100%;margin-bottom:5px}
+
+  /* ── 진행바 */
+  .bar-wrap{height:6px;background:var(--border);border-radius:3px;margin-top:4px}
+  .bar-fill{height:6px;border-radius:3px;transition:width .5s}
+
+  /* ── 채팅 */
+  #chat-box{flex:1;padding:16px 18px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;min-height:300px;max-height:400px}
+  .chat-bubble{max-width:85%;padding:12px 16px;font-size:12px;line-height:1.8;white-space:pre-wrap;border-radius:12px}
+  .chat-user{align-self:flex-end;background:#1e293b;border-radius:12px 12px 2px 12px}
+  .chat-ai{align-self:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:12px 12px 12px 2px}
+  .chat-label{font-size:9px;color:var(--dim);margin-bottom:4px}
+  #chat-input{flex:1;background:var(--bg);border:1px solid #1e293b;color:var(--text);padding:11px 14px;border-radius:8px;font-size:12px;outline:none;font-family:inherit}
+
+  /* ── 셋업 위저드 */
+  .wizard-wrap{width:480px;max-width:96vw}
+  .wizard-logo{font-size:32px;font-weight:900;text-align:center;margin-bottom:8px;background:linear-gradient(135deg,#3b82f6,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+  .wizard-sub{font-size:12px;color:var(--muted);text-align:center;margin-bottom:20px}
+  .step-dots{display:flex;gap:8px;justify-content:center;margin-bottom:28px}
+  .step-dot{width:32px;height:4px;border-radius:2px;background:var(--border);transition:background .3s}
+  .wizard-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px}
+  .wiz-field{margin-bottom:18px}
+  .wiz-field label{display:flex;justify-content:space-between;font-size:12px;color:#94a3b8;font-weight:600;margin-bottom:6px}
+  .wiz-field label span{font-weight:700}
+  .ind-grid{display:flex;flex-wrap:wrap;gap:6px}
+  .ind-btn{background:var(--bg);border:1px solid var(--border);color:var(--muted);padding:7px 14px;border-radius:6px;font-size:11px;cursor:pointer;font-family:inherit}
+
+  /* ── 보고서 */
+  .report-header{background:linear-gradient(135deg,#0f172a,#1e293b);border:1px solid var(--border);border-radius:12px;padding:22px 28px;margin-bottom:20px}
+  .report-meta{font-size:11px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px}
+  .report-body{font-size:12px;line-height:2;color:#e2e8f0;white-space:pre-wrap}
+
+  /* ── BCG */
+  .bcg-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+  .bcg-cell{border:1px solid var(--border);border-radius:6px;padding:8px;font-size:9px}
+
+  /* ── 애니메이션 */
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+  .blinking{animation:blink 1s infinite}
+  .pulsing{animation:pulse 1s infinite}
+
+  /* ── 반응형 */
+  @media(max-width:900px){
+    .grid4{grid-template-columns:1fr 1fr}
+    .col13,.col14,.col34,.col12{grid-column:auto}
+    #content{padding:16px}
+    header{padding:12px 16px}
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     SETUP WIZARD
+══════════════════════════════════════ -->
+<div id="setup">
+  <div class="wizard-wrap">
+    <div class="wizard-logo">STRATEGOS</div>
+    <div class="wizard-sub">Enterprise AI Simulation Platform</div>
+    <div class="step-dots">
+      <div class="step-dot" id="dot0"></div>
+      <div class="step-dot" id="dot1"></div>
+      <div class="step-dot" id="dot2"></div>
+      <div class="step-dot" id="dot3"></div>
+    </div>
+    <div class="wizard-card">
+      <div id="wiz-step-label" style="font-size:13px;font-weight:700;margin-bottom:4px;color:var(--muted)"></div>
+      <div id="wiz-step-title" style="font-size:20px;font-weight:800;margin-bottom:22px"></div>
+      <div id="wiz-fields"></div>
+      <div style="display:flex;gap:10px;margin-top:8px">
+        <button id="wiz-back" onclick="wizBack()" class="btn-primary" style="flex:1;display:none">← 이전</button>
+        <button id="wiz-next" onclick="wizNext()" class="btn-primary" style="flex:2">다음 →</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MAIN APP
+══════════════════════════════════════ -->
+<div id="app">
+  <header>
+    <div class="hd-left">
+      <div class="hd-icon" id="hd-icon"></div>
+      <div>
+        <div class="hd-title" id="hd-name"></div>
+        <div class="hd-sub" id="hd-sub"></div>
+      </div>
+    </div>
+    <div class="hd-right">
+      <div class="kpi-badge"><div class="kl">연간 매출</div><div class="kv" id="kpi-rev"></div></div>
+      <div class="kpi-badge"><div class="kl">영업마진</div><div class="kv" id="kpi-margin"></div></div>
+      <div class="kpi-badge"><div class="kl">YoY 성장</div><div class="kv" id="kpi-growth"></div></div>
+      <div class="kpi-badge"><div class="kl">BCG</div><div class="kv" id="kpi-bcg"></div></div>
+      <button class="btn-edit" onclick="goSetup()">⚙ 기업 수정</button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="tab-btn active" onclick="setTab(0)">📊 대시보드</button>
+    <button class="tab-btn" onclick="setTab(1)">🎲 시뮬레이션</button>
+    <button class="tab-btn" onclick="setTab(2)">🔍 전략 분석</button>
+    <button class="tab-btn" onclick="setTab(3)">🤖 AI 어드바이저</button>
+    <button class="tab-btn" onclick="setTab(4)">📄 보고서</button>
+    <div class="tab-count">
+      <span>시뮬레이션 실행</span>
+      <span class="cnt" id="sim-count">0</span>
+    </div>
+  </nav>
+
+  <div id="content"></div>
+</div>
+
+<script>
+// ════════════════════════════════════════════════════════
+//  데이터 & 상수
+// ════════════════════════════════════════════════════════
+const INDUSTRIES = {
+  "제조업":     {icon:"🏭",color:"#3b82f6",bm:{margin:.12,growth:.04,churn:.08}},
+  "IT·SaaS":   {icon:"💻",color:"#8b5cf6",bm:{margin:.28,growth:.22,churn:.15}},
+  "유통·물류":  {icon:"🚚",color:"#f59e0b",bm:{margin:.06,growth:.07,churn:.12}},
+  "금융·핀테크":{icon:"🏦",color:"#10b981",bm:{margin:.22,growth:.14,churn:.09}},
+  "헬스케어":   {icon:"🏥",color:"#ef4444",bm:{margin:.18,growth:.11,churn:.06}},
+  "소비재·리테일":{icon:"🛍️",color:"#ec4899",bm:{margin:.09,growth:.06,churn:.18}},
+};
+
+let co = {
+  name:"", industry:"IT·SaaS",
+  revenue:5e9, margin:.18, growth:.22, churn:.12,
+  market:.08, rd:.10, employees:320, cashflow:8e8,
+  wacc:.10, termGrowth:.03,
+};
+let porter = {rivalry:6,newEntrants:5,subs:4,buyers:6,suppliers:4};
+let mcData=null, dcfData=null, swot=null;
+let simCount=0, currentTab=0;
+let chatHistory=[], aiLoading=false;
+let apiKey = "";  // 런타임에 사용자가 입력 (하드코딩 X)
+
+// ════════════════════════════════════════════════════════
+//  포맷 헬퍼
+// ════════════════════════════════════════════════════════
+const fmtB = v => v>=1e9?`₩${(v/1e9).toFixed(2)}B`:v>=1e6?`₩${(v/1e6).toFixed(0)}M`:`₩${Math.round(v).toLocaleString()}`;
+const pct  = v => `${(v*100).toFixed(1)}%`;
+const ind  = () => INDUSTRIES[co.industry] || INDUSTRIES["IT·SaaS"];
+const col  = () => ind().color;
+
+// ════════════════════════════════════════════════════════
+//  시뮬레이션 엔진
+// ════════════════════════════════════════════════════════
+const Sim = {
+  randn(){ const u=1-Math.random(),v=Math.random(); return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v); },
+
+  monteCarlo(base,mu,sig,periods=12,N=600){
+    const paths=Array.from({length:N},()=>{
+      let v=base; const p=[v];
+      for(let t=0;t<periods;t++){v*=(1+mu+sig*this.randn()); p.push(Math.max(0,v));}
+      return p;
+    });
+    const byT=Array.from({length:periods+1},(_,t)=>paths.map(p=>p[t]).sort((a,b)=>a-b));
+    return {
+      p10:byT.map(a=>a[Math.floor(N*.10)]),
+      p50:byT.map(a=>a[Math.floor(N*.50)]),
+      p90:byT.map(a=>a[Math.floor(N*.90)]),
+      paths:paths.slice(0,25),
+    };
+  },
+
+  dcf(fcf,g,tg,wacc,y=5){
+    let pv=0;
+    for(let t=1;t<=y;t++) pv+=fcf*Math.pow(1+g,t)/Math.pow(1+wacc,t);
+    const tv=fcf*Math.pow(1+g,y)*(1+tg)/((wacc-tg)*Math.pow(1+wacc,y));
+    return {pv,tv,total:pv+tv};
+  },
+
+  porter5(p){
+    const w={rivalry:.25,newEntrants:.20,subs:.20,buyers:.18,suppliers:.17};
+    const s=Object.entries(w).reduce((a,[k,wt])=>a+(p[k]||5)*wt,0);
+    return {score:s,level:s>7?"매우 높음":s>5?"높음":s>3?"보통":"낮음"};
+  },
+
+  autoSWOT(d){
+    const S=[],W=[],O=[],T=[];
+    if(d.margin>.20) S.push("높은 영업이익률 — 가격 결정력 보유");
+    if(d.growth>.15) S.push("고성장 모멘텀 — 시장 점유율 확대 중");
+    if(d.rd>.08) S.push("R&D 투자 우위 — 기술 해자 구축");
+    if(d.cashflow>0) S.push("플러스 잉여현금흐름 — 재무 안정성");
+    if(d.employees>500) S.push("규모의 경제 달성 가능한 조직 규모");
+    if(d.margin<.08) W.push("낮은 마진 — 원가 구조 개선 필요");
+    if(d.churn>.15) W.push("높은 고객이탈률 — CRM 강화 시급");
+    if(d.rd<.03)  W.push("R&D 저투자 — 기술 경쟁력 위협");
+    if(d.cashflow<0) W.push("음(-)의 잉여현금흐름 — 자금 조달 위험");
+    O.push("디지털 전환 수요 증가로 신규 시장 창출 가능");
+    if(d.growth>.10) O.push("글로벌 확장 모멘텀 — 신흥시장 선점 기회");
+    O.push("AI 도입을 통한 운영비 30~40% 절감 가능");
+    T.push("글로벌 경기 둔화 — 소비 심리 위축");
+    T.push("금리 상승 지속 — 자본비용(WACC) 증가");
+    if(d.churn>.12) T.push("경쟁사 저가 공세 — 고객 이탈 가속화 위험");
+    return {S,W,O,T};
+  },
+
+  bcg(market,growth){
+    if(growth>=.15&&market>=.20) return {label:"Stars ⭐",color:"#f59e0b",desc:"공격적 투자로 시장 지배력 강화"};
+    if(growth>=.15&&market<.20)  return {label:"Question Marks ❓",color:"#8b5cf6",desc:"선택과 집중 — 투자 또는 철수 결정"};
+    if(growth<.15&&market>=.20)  return {label:"Cash Cows 🐄",color:"#10b981",desc:"현금 창출원 유지 — Stars에 재투자"};
+    return {label:"Dogs 🐕",color:"#ef4444",desc:"구조조정 또는 철수 전략 검토"};
+  },
+
+  healthScore(d){
+    return Math.min(99,
+      (d.margin/.30*30)+(d.growth/.30*30)+(1-d.churn)*20+(d.cashflow>0?20:0)
+    );
+  },
+};
+
+// ════════════════════════════════════════════════════════
+//  SVG 차트 헬퍼
+// ════════════════════════════════════════════════════════
+function mcSVG(data,w=580,h=160,color="#3b82f6"){
+  if(!data||!data.p50) return "<div style='height:160px;display:flex;align-items:center;justify-content:center;color:#334155'>데이터 없음</div>";
+  const n=data.p50.length;
+  const all=[...data.p10,...data.p50,...data.p90,...(data.paths||[]).flat()];
+  const mn=Math.min(...all)*.95,mx=Math.max(...all)*1.02,rng=mx-mn||1;
+  const pad={l:52,r:40,t:10,b:28};
+  const cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;
+  const x=i=>(i/(n-1))*cw+pad.l;
+  const y=v=>h-pad.b-((v-mn)/rng)*ch;
+  const pts=arr=>arr.map((v,i)=>`${x(i)},${y(v)}`).join(" ");
+  const lbl=v=>v>=1e9?`₩${(v/1e9).toFixed(1)}B`:v>=1e6?`₩${(v/1e6).toFixed(0)}M`:v.toFixed(0);
+  const last=n-1;
+  const polyFg=`${pts(data.p90)} ${[...data.p10].reverse().map((v,i)=>`${x(last-i)},${y(v)}`).join(" ")}`;
+  let s=`<svg width="${w}" height="${h}" style="display:block;overflow:visible">
+  <defs>
+    <linearGradient id="mcg${color.replace('#','')}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="${color}" stop-opacity=".25"/>
+      <stop offset="100%" stop-color="${color}" stop-opacity=".03"/>
+    </linearGradient>
+  </defs>`;
+  // 그리드
+  [0,.25,.5,.75,1].forEach(t=>{
+    const yy=pad.t+ch*t;
+    s+=`<line x1="${pad.l}" y1="${yy}" x2="${w-pad.r}" y2="${yy}" stroke="#1e293b" stroke-width="1"/>
+    <text x="${pad.l-4}" y="${yy+3}" text-anchor="end" fill="#64748b" font-size="9">${lbl(mx-(mx-mn)*t)}</text>`;
+  });
+  // 경로
+  (data.paths||[]).forEach(path=>{
+    s+=`<polyline points="${pts(path)}" fill="none" stroke="${color}" stroke-width=".6" opacity=".12"/>`;
+  });
+  // 밴드
+  s+=`<polygon points="${polyFg}" fill="url(#mcg${color.replace('#','')})" stroke="none"/>`;
+  // P50
+  s+=`<polyline points="${pts(data.p50)}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  // 레이블
+  s+=`<text x="${x(last)+3}" y="${y(data.p90[last])}" fill="${color}" font-size="9" opacity=".7">P90</text>
+  <text x="${x(last)+3}" y="${y(data.p50[last])}" fill="${color}" font-size="10" font-weight="bold">P50</text>
+  <text x="${x(last)+3}" y="${y(data.p10[last])}" fill="${color}" font-size="9" opacity=".7">P10</text>`;
+  // x축
+  [0,3,6,9,11].forEach(i=>{
+    s+=`<text x="${x(i)}" y="${h-8}" text-anchor="middle" fill="#64748b" font-size="9">${i}M</text>`;
+  });
+  s+=`</svg>`;
+  return s;
+}
+
+function radarSVG(scores,labels,color="#f59e0b",size=180){
+  const n=labels.length,cx=size/2,cy=size/2,r=size/2-28;
+  const angle=i=>(i/n)*2*Math.PI-Math.PI/2;
+  const pt=(sc,i)=>{const a=angle(i),sr=(sc/10)*r;return{x:cx+sr*Math.cos(a),y:cy+sr*Math.sin(a)};};
+  const hex=scale=>Array.from({length:n},(_,i)=>{const a=angle(i);return`${cx+scale*r*Math.cos(a)},${cy+scale*r*Math.sin(a)}`;}).join(" ");
+  const pts=scores.map((s,i)=>pt(s,i));
+  const poly=pts.map(p=>`${p.x},${p.y}`).join(" ");
+  let s=`<svg width="${size}" height="${size}">`;
+  [.25,.5,.75,1].forEach(sc=>s+=`<polygon points="${hex(sc)}" fill="none" stroke="#1e293b" stroke-width="1"/>`);
+  Array.from({length:n},(_,i)=>{const a=angle(i);s+=`<line x1="${cx}" y1="${cy}" x2="${cx+r*Math.cos(a)}" y2="${cy+r*Math.sin(a)}" stroke="#1e293b" stroke-width="1"/>`;});
+  s+=`<polygon points="${poly}" fill="${color}" fill-opacity=".2" stroke="${color}" stroke-width="2"/>`;
+  pts.forEach(p=>s+=`<circle cx="${p.x}" cy="${p.y}" r="4" fill="${color}"/>`);
+  labels.forEach((l,i)=>{const a=angle(i),lx=cx+(r+16)*Math.cos(a),ly=cy+(r+16)*Math.sin(a);s+=`<text x="${lx}" y="${ly}" text-anchor="middle" dominant-baseline="middle" fill="#94a3b8" font-size="9">${l}</text>`;});
+  return s+`</svg>`;
+}
+
+function gaugeSVG(value,max=100,label="",color="#3b82f6",size=110){
+  const pct=Math.min(1,value/max);
+  const sA=-Math.PI*.8,eA=Math.PI*.8,tA=eA-sA,r=size/2-12,cx=size/2,cy=size/2+5;
+  const toXY=a=>({x:cx+r*Math.cos(a),y:cy+r*Math.sin(a)});
+  const s2=toXY(sA),e2=toXY(eA),v2=toXY(sA+tA*pct);
+  const lg=tA*pct>Math.PI?1:0;
+  const lvl=pct>.75?"#ef4444":pct>.5?"#f59e0b":pct>.25?"#10b981":"#3b82f6";
+  return `<svg width="${size}" height="${size-10}">
+    <path d="M${s2.x},${s2.y} A${r},${r} 0 1 1 ${e2.x},${e2.y}" fill="none" stroke="#1e293b" stroke-width="8" stroke-linecap="round"/>
+    <path d="M${s2.x},${s2.y} A${r},${r} 0 ${lg} 1 ${v2.x},${v2.y}" fill="none" stroke="${lvl}" stroke-width="8" stroke-linecap="round"/>
+    <text x="${cx}" y="${cy-2}" text-anchor="middle" fill="#f1f5f9" font-size="16" font-weight="bold">${value.toFixed(1)}</text>
+    <text x="${cx}" y="${cy+14}" text-anchor="middle" fill="#64748b" font-size="8">${label}</text>
+  </svg>`;
+}
+
+function barSVG(data,color="#3b82f6",h=100){
+  if(!data||!data.length) return "";
+  const max=Math.max(...data.map(d=>Math.abs(d.value)));
+  const w=data.length*70;
+  let s=`<svg width="${w}" height="${h}" style="display:block">`;
+  data.forEach((d,i)=>{
+    const bh=Math.max(2,(Math.abs(d.value)/max)*(h-28));
+    const bw=50,bx=i*70+10;
+    const by=d.value>=0?h-28-bh:h-28;
+    const c=d.value>=0?color:"#ef4444";
+    s+=`<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="${c}" opacity=".8" rx="2"/>
+    <text x="${bx+bw/2}" y="${h-12}" text-anchor="middle" fill="#64748b" font-size="9">${d.label}</text>
+    <text x="${bx+bw/2}" y="${d.value>=0?by-3:by+bh+10}" text-anchor="middle" fill="${c}" font-size="9" font-weight="bold">${d.value>=0?"+":""}${(d.value*100).toFixed(1)}%</text>`;
+  });
+  return s+`</svg>`;
+}
+
+// ════════════════════════════════════════════════════════
+//  계산 실행
+// ════════════════════════════════════════════════════════
+let scenarioShock = 0;
+function runAll(){
+  const mu = co.growth + scenarioShock/100;
+  const sig = Math.max(.02, Math.abs(co.margin-.05)*.5+.04);
+  mcData = Sim.monteCarlo(co.revenue, mu, sig, 12, 600);
+  const fcf = co.cashflow>0 ? co.cashflow : co.revenue*co.margin*.6;
+  dcfData = Sim.dcf(fcf, co.growth, co.termGrowth, co.wacc, 5);
+  swot = Sim.autoSWOT(co);
+  simCount++;
+  document.getElementById("sim-count").textContent = simCount.toLocaleString();
+  refreshTab();
+  updateHeader();
+}
+
+// ════════════════════════════════════════════════════════
+//  헤더 업데이트
+// ════════════════════════════════════════════════════════
+function updateHeader(){
+  const i=ind(), bcg=Sim.bcg(co.market,co.growth);
+  const hIcon=document.getElementById("hd-icon");
+  hIcon.textContent=i.icon;
+  hIcon.style.background=`linear-gradient(135deg,${i.color},${i.color}88)`;
+  hIcon.style.boxShadow=`0 0 20px ${i.color}44`;
+  document.getElementById("hd-name").textContent=co.name||"기업명 미입력";
+  document.getElementById("hd-sub").textContent=`${co.industry} · STRATEGOS v1.0 · AI-Powered`;
+  document.getElementById("kpi-rev").textContent=fmtB(co.revenue);
+  document.getElementById("kpi-rev").style.color=i.color;
+  document.getElementById("kpi-margin").textContent=pct(co.margin);
+  document.getElementById("kpi-margin").style.color=co.margin>ind().bm.margin?"#10b981":"#ef4444";
+  document.getElementById("kpi-growth").textContent=pct(co.growth);
+  document.getElementById("kpi-growth").style.color=co.growth>ind().bm.growth?"#10b981":"#f59e0b";
+  document.getElementById("kpi-bcg").textContent=bcg.label;
+  document.getElementById("kpi-bcg").style.color=bcg.color;
+  // 탭 색상
+  document.querySelectorAll(".tab-btn").forEach((b,i2)=>{
+    b.style.borderBottomColor = currentTab===i2 ? i.color : "transparent";
+  });
+  document.querySelector(".cnt").style.color=i.color;
+}
+
+// ════════════════════════════════════════════════════════
+//  탭 라우터
+// ════════════════════════════════════════════════════════
+function setTab(n){
+  currentTab=n;
+  document.querySelectorAll(".tab-btn").forEach((b,i)=>b.classList.toggle("active",i===n));
+  updateHeader();
+  refreshTab();
+}
+
+function refreshTab(){
+  const el=document.getElementById("content");
+  if(currentTab===0) el.innerHTML=renderDashboard();
+  else if(currentTab===1) el.innerHTML=renderSim();
+  else if(currentTab===2) el.innerHTML=renderStrategy();
+  else if(currentTab===3) el.innerHTML=renderAI();
+  else el.innerHTML=renderReport();
+  attachEvents();
+}
+
+// ════════════════════════════════════════════════════════
+//  탭 0 — 대시보드
+// ════════════════════════════════════════════════════════
+function renderDashboard(){
+  const i=ind(), c=col(), bm=i.bm, bcg=Sim.bcg(co.market,co.growth);
+  const pr=Sim.porter5(porter), hs=Sim.healthScore(co);
+  const fcf=co.cashflow>0?co.cashflow:co.revenue*co.margin*.6;
+
+  const kpiCards=[
+    {l:"기업가치 (DCF)",v:dcfData?fmtB(dcfData.total):"계산 중",sub:"현재가치+터미널",c},
+    {l:"업종 마진 대비",v:bm.margin?`${((co.margin/bm.margin-1)*100).toFixed(1)}%`:"-",sub:`벤치 ${bm.margin?pct(bm.margin):""}`,c:co.margin>bm.margin?"#10b981":"#ef4444"},
+    {l:"Porter 경쟁 압력",v:`${pr.score.toFixed(1)}/10`,sub:pr.level,c:pr.score>6?"#ef4444":pr.score>4?"#f59e0b":"#10b981"},
+    {l:"FCF 수익률",v:pct(co.cashflow/co.revenue),sub:"잉여현금/매출",c:co.cashflow>0?"#10b981":"#ef4444"},
+  ].map(k=>`
+    <div class="card" style="--cc:${k.c}">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${k.c},${k.c}44,transparent)"></div>
+      <div class="card-label">${k.l}</div>
+      <div class="card-value" style="color:${k.c}">${k.v}</div>
+      <div class="card-sub">${k.sub}</div>
+    </div>`).join("");
+
+  const mcBand = mcData ? `
+    <div style="display:flex;gap:16px;margin-top:10px">
+      ${[["P10 최악",mcData.p10[12],"#ef4444"],["P50 기준",mcData.p50[12],c],["P90 최적",mcData.p90[12],"#10b981"]].map(([l,v,cc])=>`
+        <div style="font-size:10px"><span style="color:#64748b">${l}: </span><span style="color:${cc};font-weight:700">${fmtB(v)}</span></div>
+      `).join("")}
+    </div>` : "";
+
+  const swotHtml = swot ? ["강점 (S)","약점 (W)","기회 (O)","위협 (T)"].map((l,idx)=>{
+    const cc=["#10b981","#ef4444","#3b82f6","#f59e0b"][idx];
+    const arr=[swot.S,swot.W,swot.O,swot.T][idx];
+    return `<div style="background:#0a0f1e;border-radius:8px;padding:8px 10px;border-left:3px solid ${cc}">
+      <div style="font-size:10px;font-weight:700;color:${cc};margin-bottom:4px">${l}</div>
+      ${arr.slice(0,2).map(s=>`<div style="font-size:9px;color:#94a3b8;margin-bottom:2px">· ${s}</div>`).join("")}
+    </div>`;
+  }).join("") : "";
+
+  // DCF 민감도
+  const dcfSensHtml = dcfData ? barSVG([
+    {label:"성장+5%",value:Sim.dcf(fcf,co.growth+.05,co.termGrowth,co.wacc).total/dcfData.total-1},
+    {label:"WACC-1%",value:Sim.dcf(fcf,co.growth,co.termGrowth,co.wacc-.01).total/dcfData.total-1},
+    {label:"성장-5%",value:Sim.dcf(fcf,co.growth-.05,co.termGrowth,co.wacc).total/dcfData.total-1},
+    {label:"WACC+1%",value:Sim.dcf(fcf,co.growth,co.termGrowth,co.wacc+.01).total/dcfData.total-1},
+  ],c,90) : "";
+
+  // 벤치마크 바
+  const bmBars=[["영업마진",co.margin,bm.margin,false],["성장률",co.growth,bm.growth,false],["고객이탈",co.churn,bm.churn,true]].map(([l,v,b,inv])=>{
+    const good=inv?v<=b:v>=b;
+    return `<div style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+        <span style="font-size:10px;color:#94a3b8">${l}</span>
+        <span style="font-size:10px"><span style="color:${good?"#10b981":"#ef4444"};font-weight:700">${pct(v)}</span><span style="color:#475569"> / 벤치 ${b?pct(b):"-"}</span></span>
+      </div>
+      <div class="bar-wrap"><div class="bar-fill" style="background:${good?"#10b981":"#ef4444"};width:${Math.min(100,(v/(b||v))*100)}%"></div></div>
+    </div>`;
+  }).join("");
+
+  return `<div class="grid4">
+    ${kpiCards}
+    <!-- MC 차트 -->
+    <div class="card col13" style="--cc:${c}">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${c},${c}44,transparent)"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+        <div>
+          <div style="font-size:13px;font-weight:700">매출 몬테카를로 시뮬레이션 (N=600)</div>
+          <div style="font-size:10px;color:#64748b">P10/P50/P90 밴드 — 향후 12개월</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span style="font-size:10px;color:#64748b">충격:</span>
+          <input type="range" id="shock-range" min="-30" max="30" value="${scenarioShock}" style="width:80px;accent-color:${c}">
+          <span id="shock-val" style="font-size:11px;font-weight:700;color:${scenarioShock<0?"#ef4444":scenarioShock>0?"#10b981":"#64748b"}">${scenarioShock>0?"+":""}${scenarioShock}%</span>
+          <button onclick="runAll()" class="btn-primary" style="background:${c};padding:5px 14px;font-size:11px">재실행</button>
+        </div>
+      </div>
+      ${mcData?mcSVG(mcData,580,160,c):`<div style="height:160px;display:flex;align-items:center;justify-content:center;color:#334155">로딩 중...</div>`}
+      ${mcBand}
+    </div>
+    <!-- 게이지 -->
+    <div class="card" style="display:flex;flex-direction:column;align-items:center;justify-content:center">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${c},${c}44,transparent)"></div>
+      <div style="font-size:11px;font-weight:700;margin-bottom:4px;color:#94a3b8">종합 건전성</div>
+      ${gaugeSVG(hs,100,"Health Score",c,120)}
+    </div>
+    <!-- BCG + Porter -->
+    <div class="card col12">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${bcg.color},${bcg.color}44,transparent)"></div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:10px">전략 포지셔닝</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div>
+          <div style="font-size:10px;color:#64748b;margin-bottom:6px">BCG Matrix</div>
+          ${bcgMiniSVG(co.market,co.growth,bcg)}
+          <div style="font-size:10px;color:${bcg.color};font-weight:700;margin-top:6px">${bcg.label}</div>
+          <div style="font-size:9px;color:#64748b">${bcg.desc}</div>
+        </div>
+        <div>
+          <div style="font-size:10px;color:#64748b;margin-bottom:6px">Porter 5 Forces</div>
+          ${radarSVG([porter.rivalry,porter.newEntrants,porter.subs,porter.buyers,porter.suppliers],["경쟁","진입","대체","구매자","공급자"],"#f59e0b",160)}
+        </div>
+      </div>
+    </div>
+    <!-- SWOT -->
+    <div class="card col34">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#8b5cf6,#8b5cf644,transparent)"></div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:10px">SWOT 자동 분석</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">${swotHtml}</div>
+    </div>
+    <!-- DCF -->
+    <div class="card col12">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#10b981,#10b98144,transparent)"></div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:10px">DCF 기업가치 평가</div>
+      ${dcfData?`
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #1e293b">
+          <span style="font-size:11px;color:#64748b">영업기간 현재가치 (5Y)</span>
+          <span style="font-size:13px;font-weight:700;color:#10b981">${fmtB(dcfData.pv)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #1e293b">
+          <span style="font-size:11px;color:#64748b">터미널 가치 (g=${pct(co.termGrowth)})</span>
+          <span style="font-size:13px;font-weight:700;color:#3b82f6">${fmtB(dcfData.tv)}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;margin-bottom:10px">
+          <span style="font-size:12px;font-weight:700">적정 기업가치</span>
+          <span style="font-size:20px;font-weight:800;color:#10b981">${fmtB(dcfData.total)}</span>
+        </div>
+        ${dcfSensHtml}
+        <div style="font-size:9px;color:#475569;margin-top:2px">민감도 분석 — 기업가치 변동률</div>
+      `:`<div style="color:#334155">계산 중...</div>`}
+    </div>
+    <!-- 벤치마크 -->
+    <div class="card col34">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#f59e0b,#f59e0b44,transparent)"></div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:10px">업종 벤치마크 비교 (${co.industry})</div>
+      ${bmBars}
+    </div>
+  </div>`;
+}
+
+function bcgMiniSVG(market,growth,bcg){
+  const cx=Math.min(155,Math.max(5,market*800));
+  const cy=Math.min(115,Math.max(5,(1-Math.min(growth,.4)/.4)*110+5));
+  return `<svg width="160" height="120">
+    <rect x="0" y="0" width="80" height="60" fill="#f59e0b11" stroke="#1e293b" stroke-width="1"/>
+    <rect x="80" y="0" width="80" height="60" fill="#8b5cf611" stroke="#1e293b" stroke-width="1"/>
+    <rect x="0" y="60" width="80" height="60" fill="#10b98111" stroke="#1e293b" stroke-width="1"/>
+    <rect x="80" y="60" width="80" height="60" fill="#ef444411" stroke="#1e293b" stroke-width="1"/>
+    <text x="40" y="10" text-anchor="middle" fill="#f59e0b" font-size="7">Stars</text>
+    <text x="120" y="10" text-anchor="middle" fill="#8b5cf6" font-size="7">Q.Marks</text>
+    <text x="40" y="70" text-anchor="middle" fill="#10b981" font-size="7">Cash Cow</text>
+    <text x="120" y="70" text-anchor="middle" fill="#ef4444" font-size="7">Dogs</text>
+    <circle cx="${cx}" cy="${cy}" r="8" fill="${bcg.color}" fill-opacity=".85"/>
+  </svg>`;
+}
+
+// ════════════════════════════════════════════════════════
+//  탭 1 — 시뮬레이션
+// ════════════════════════════════════════════════════════
+function renderSim(){
+  const c=col();
+  const fcf=co.cashflow>0?co.cashflow:co.revenue*co.margin*.6;
+  const tornadoRows=[
+    {l:"성장률 ±5%",lo:Sim.dcf(fcf,co.growth-.05,co.termGrowth,co.wacc).total,hi:Sim.dcf(fcf,co.growth+.05,co.termGrowth,co.wacc).total},
+    {l:"WACC ±1%",lo:Sim.dcf(fcf,co.growth,co.termGrowth,co.wacc+.01).total,hi:Sim.dcf(fcf,co.growth,co.termGrowth,co.wacc-.01).total},
+    {l:"터미널성장 ±1%",lo:Sim.dcf(fcf,co.growth,co.termGrowth-.01,co.wacc).total,hi:Sim.dcf(fcf,co.growth,co.termGrowth+.01,co.wacc).total},
+  ];
+  const base=dcfData?dcfData.total:1;
+  const tornadoHtml=tornadoRows.map(row=>{
+    const maxW=200,loW=Math.max(4,((base-row.lo)/base)*maxW),hiW=Math.max(4,((row.hi-base)/base)*maxW);
+    return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px">
+      <span style="font-size:10px;color:#94a3b8;width:110px;text-align:right">${row.l}</span>
+      <div style="display:flex;align-items:center">
+        <div style="width:${loW}px;height:16px;background:#ef444466;border-radius:3px 0 0 3px;display:flex;align-items:center;justify-content:flex-end;padding-right:2px">
+          <span style="font-size:8px;color:#ef4444">${fmtB(row.lo)}</span>
+        </div>
+        <div style="width:2px;height:20px;background:#10b981"></div>
+        <div style="width:${hiW}px;height:16px;background:#10b98166;border-radius:0 3px 3px 0;display:flex;align-items:center;padding-left:2px">
+          <span style="font-size:8px;color:#10b981">${fmtB(row.hi)}</span>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+
+  const presets=[
+    {l:"🌧️ 불황 시나리오",shock:-20,dg:-.05,dm:-.04},
+    {l:"📈 고성장 시나리오",shock:15,dg:.08,dm:.03},
+    {l:"💥 시장 붕괴",shock:-40,dg:-.15,dm:-.08},
+    {l:"🚀 IPO 직전",shock:25,dg:.15,dm:.05},
+  ].map(s=>`<button class="btn-secondary" onclick="applyPreset(${s.shock},${s.dg},${s.dm})">${s.l}</button>`).join("");
+
+  return `<div class="grid2" style="grid-template-columns:320px 1fr">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${c},${c}44,transparent)"></div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:14px">시나리오 파라미터</div>
+        <div style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+            <span style="font-size:11px;color:#94a3b8">매출 충격 (%)</span>
+            <span id="sv-shock" style="font-size:12px;font-weight:700;color:${scenarioShock<0?"#ef4444":scenarioShock>0?"#10b981":"#64748b"}">${scenarioShock>0?"+":""}${scenarioShock}%</span>
+          </div>
+          <input type="range" id="sim-shock" min="-50" max="50" value="${scenarioShock}" style="width:100%;accent-color:${c}">
+        </div>
+        ${[
+          ["성장률",co.growth,"sim-growth",-.2,.5],
+          ["영업마진",co.margin,"sim-margin",.01,.5],
+          ["고객이탈률",co.churn,"sim-churn",.01,.4],
+          ["WACC",co.wacc,"sim-wacc",.05,.2],
+        ].map(([l,v,id,mn,mx])=>`
+          <div style="margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+              <span style="font-size:11px;color:#94a3b8">${l}</span>
+              <span id="sv-${id}" style="font-size:12px;font-weight:700;color:${c}">${pct(v)}</span>
+            </div>
+            <input type="range" id="${id}" min="${mn}" max="${mx}" step="0.005" value="${v}" style="width:100%;accent-color:${c}">
+          </div>`).join("")}
+        <button onclick="runAll()" class="btn-primary" style="width:100%;background:linear-gradient(135deg,${c},${c}88);margin-top:4px">
+          🔄 시뮬레이션 재실행 (N=600)
+        </button>
+      </div>
+      <div class="card">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#8b5cf6,#8b5cf644,transparent)"></div>
+        <div style="font-size:12px;font-weight:700;margin-bottom:10px">시나리오 프리셋</div>
+        ${presets}
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${c},${c}44,transparent)"></div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px">몬테카를로 매출 시뮬레이션 — 600 경로</div>
+        <div style="font-size:10px;color:#64748b;margin-bottom:12px">GBM + OU Process 기반 독립 충격 시뮬레이션</div>
+        ${mcData?mcSVG(mcData,560,200,c):`<div style="height:200px;display:flex;align-items:center;justify-content:center;color:#334155">시뮬레이션 실행 필요</div>`}
+        ${mcData?`<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px">
+          ${[["P10 (최악)",mcData.p10[12],"#ef4444"],["P25",mcData.p50[3],c],["P50 (기준)",mcData.p50[12],c],["P90 (최적)",mcData.p90[12],"#10b981"]].map(([l,v,cc])=>`
+            <div style="background:#0a0f1e;border-radius:8px;padding:10px;text-align:center">
+              <div style="font-size:9px;color:#64748b;margin-bottom:4px">${l}</div>
+              <div style="font-size:15px;font-weight:700;color:${cc}">${fmtB(v)}</div>
+            </div>`).join("")}
+        </div>`:""}
+      </div>
+      <div class="card">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#10b981,#10b98144,transparent)"></div>
+        <div style="font-size:13px;font-weight:700;margin-bottom:10px">DCF 민감도 — 토네이도 차트</div>
+        ${tornadoHtml}
+        <div style="font-size:9px;color:#475569;margin-top:4px">기준 기업가치: ${dcfData?fmtB(dcfData.total):"미산출"}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function applyPreset(shock,dg,dm){
+  scenarioShock=shock;
+  co.growth=Math.max(.01,co.growth+dg);
+  co.margin=Math.max(.01,co.margin+dm);
+  runAll();
+}
+
+// ════════════════════════════════════════════════════════
+//  탭 2 — 전략 분석
+// ════════════════════════════════════════════════════════
+function renderStrategy(){
+  const c=col(), bm=ind().bm, pr=Sim.porter5(porter), bcg=Sim.bcg(co.market,co.growth);
+  const swotHtml2=swot?["강점 (Strengths)","약점 (Weaknesses)","기회 (Opportunities)","위협 (Threats)"].map((l,idx)=>{
+    const cc=["#10b981","#ef4444","#3b82f6","#f59e0b"][idx];
+    const arr=[swot.S,swot.W,swot.O,swot.T][idx];
+    return `<div style="background:#0a0f1e;border-radius:8px;padding:10px 12px;border:1px solid ${cc}33">
+      <div style="font-size:10px;font-weight:700;color:${cc};margin-bottom:6px">${l}</div>
+      ${arr.map(s=>`<div style="font-size:10px;color:#94a3b8;margin-bottom:4px;display:flex;gap:6px"><span style="color:${cc};flex-shrink:0">▸</span><span>${s}</span></div>`).join("")}
+    </div>`;
+  }).join("") : "";
+
+  const indBtns=Object.keys(INDUSTRIES).map(k=>{
+    const ii=INDUSTRIES[k];
+    const act=co.industry===k;
+    return `<button onclick="changeInd('${k}')" style="background:${act?ii.color+"33":"transparent"};border:1px solid ${act?ii.color:"#1e293b"};color:${act?"#f1f5f9":"#64748b"};padding:4px 10px;border-radius:4px;font-size:10px;cursor:pointer;font-family:inherit">${ii.icon} ${k}</button>`;
+  }).join("");
+
+  return `<div class="grid2">
+    <!-- Porter -->
+    <div class="card">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#f59e0b,#f59e0b44,transparent)"></div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:12px">Porter 5 Forces 조정</div>
+      ${[["경쟁 강도","rivalry"],["신규 진입자","newEntrants"],["대체재 위협","subs"],["구매자 협상력","buyers"],["공급자 협상력","suppliers"]].map(([l,k])=>`
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:3px">
+            <span style="font-size:11px;color:#94a3b8">${l}</span>
+            <span id="pv-${k}" style="font-size:12px;font-weight:700;color:${porter[k]>6?"#ef4444":porter[k]>4?"#f59e0b":"#10b981"}">${porter[k]}/10</span>
+          </div>
+          <input type="range" id="porter-${k}" min="1" max="10" value="${porter[k]}" style="width:100%;accent-color:#f59e0b">
+        </div>`).join("")}
+      <div style="margin-top:12px;padding:10px;background:#0a0f1e;border-radius:8px;border-left:3px solid ${pr.score>6?"#ef4444":"#10b981"}">
+        <div style="font-size:11px;color:#64748b">종합 경쟁 압력</div>
+        <div style="font-size:24px;font-weight:800;color:${pr.score>6?"#ef4444":pr.score>4?"#f59e0b":"#10b981"}">${pr.score.toFixed(2)}<span style="font-size:11px;color:#475569">/10</span></div>
+        <div style="font-size:11px;color:#94a3b8">${pr.level}</div>
+      </div>
+    </div>
+    <!-- SWOT -->
+    <div class="card">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#8b5cf6,#8b5cf644,transparent)"></div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:12px">SWOT 매트릭스</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${swotHtml2}</div>
+    </div>
+    <!-- BCG -->
+    <div class="card">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${bcg.color},${bcg.color}44,transparent)"></div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:12px">BCG Matrix 포지셔닝</div>
+      <div class="bcg-grid">
+        ${[{q:"Stars ⭐",c:"#f59e0b",d:"고성장+고점유"},{q:"Question Marks ❓",c:"#8b5cf6",d:"고성장+저점유"},{q:"Cash Cows 🐄",c:"#10b981",d:"저성장+고점유"},{q:"Dogs 🐕",c:"#ef4444",d:"저성장+저점유"}].map(cell=>{
+          const cur=cell.q===bcg.label;
+          return `<div style="background:${cur?cell.c+"22":"#0a0f1e"};border:2px solid ${cur?cell.c:"#1e293b"};border-radius:8px;padding:10px;position:relative">
+            ${cur?`<div style="position:absolute;top:6px;right:8px;font-size:9px;color:${cell.c};font-weight:700">◀ 현재</div>`:""}
+            <div style="font-size:12px;font-weight:700;color:${cell.c};margin-bottom:4px">${cell.q}</div>
+            <div style="font-size:9px;color:#64748b">${cell.d}</div>
+          </div>`;
+        }).join("")}
+      </div>
+      <div style="margin-top:10px;font-size:10px;color:#64748b">시장점유율 ${pct(co.market)} × 성장률 ${pct(co.growth)} → <span style="color:${bcg.color};font-weight:700">${bcg.label}</span></div>
+    </div>
+    <!-- 벤치마크 상세 -->
+    <div class="card">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#3b82f6,#3b82f644,transparent)"></div>
+      <div style="font-size:13px;font-weight:700;margin-bottom:12px">업종 상세 벤치마크</div>
+      ${[["영업이익률",co.margin,bm.margin,false],["매출 성장률",co.growth,bm.growth,false],["고객이탈률",co.churn,bm.churn,true]].map(([l,v,b,inv])=>{
+        const good=inv?v<=b:v>=b;
+        const gap=((v-(b||v))/(b||v)*100).toFixed(1);
+        return `<div style="padding:10px;background:#0a0f1e;border-radius:8px;border-left:3px solid ${good?"#10b981":"#ef4444"};margin-bottom:8px">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+            <span style="font-size:11px;font-weight:600">${l}</span>
+            <span style="font-size:10px;color:${good?"#10b981":"#ef4444"};font-weight:700">${good?"▲":"▼"} 업종 대비 ${gap>0?"+":""}${gap}%</span>
+          </div>
+          <div style="display:flex;gap:12px;align-items:center">
+            <div class="bar-wrap" style="flex:1"><div class="bar-fill" style="background:${good?"#10b981":"#ef4444"};width:${Math.min(100,(v/(b||v))*100)}%"></div></div>
+            <span style="font-size:11px;font-weight:700;width:48px;text-align:right">${pct(v)}</span>
+            <span style="font-size:9px;color:#475569;width:52px">/ ${b?pct(b):"-"}</span>
+          </div>
+        </div>`;
+      }).join("")}
+      <div style="margin-top:8px">
+        <div style="font-size:10px;color:#64748b;margin-bottom:6px">비교 업종 변경</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">${indBtns}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function changeInd(k){ co.industry=k; runAll(); }
+
+// ════════════════════════════════════════════════════════
+//  탭 3 — AI 어드바이저
+// ════════════════════════════════════════════════════════
+function renderAI(){
+  const c=col();
+  const quickQs=["현재 가장 큰 리스크 3가지 분석","DCF 기업가치를 높이는 최우선 전략","고객이탈률을 낮추는 구체적 방법 5가지","경쟁자 대비 차별화 전략 제안",`${co.industry} 업종 향후 3년 전망`,"M&A 가능성과 적정 기업가치 범위","IPO 준비를 위한 핵심 체크리스트"];
+  const bubbles=chatHistory.map(m=>`
+    <div style="display:flex;flex-direction:column;align-items:${m.role==="user"?"flex-end":"flex-start"}">
+      <div class="chat-label" style="text-align:${m.role==="user"?"right":"left"}">${m.role==="user"?"경영진":"STRATEGOS AI"}</div>
+      <div class="chat-bubble ${m.role==="user"?"chat-user":"chat-ai"}" style="border-color:${m.role==="user"?c+"44":"#1e293b"}">${m.content.replace(/\*\*(.*?)\*\*/g,"<strong>$1</strong>").replace(/\n/g,"<br>")}</div>
+    </div>`).join("");
+  return `<div style="display:grid;grid-template-columns:240px 1fr;gap:20px;height:calc(100vh - 200px)">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card" style="padding:14px">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${c},${c}44,transparent)"></div>
+        <div style="font-size:11px;font-weight:700;color:#94a3b8;margin-bottom:10px">QUICK 질문</div>
+        ${quickQs.map(q=>`<button class="btn-secondary" onclick="sendChat('${q}')"  style="font-size:10px;padding:7px 10px;line-height:1.4">▸ ${q}</button>`).join("")}
+      </div>
+      <div class="card" style="padding:12px">
+        <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,#64748b,#64748b44,transparent)"></div>
+        <div style="font-size:10px;color:#475569">
+          <div style="margin-bottom:4px">🔑 API 키 (Claude)</div>
+          <input type="password" id="api-key-input" placeholder="sk-ant-..." value="${apiKey}"
+            style="margin-bottom:6px;font-size:10px;padding:7px 10px;border-color:#334155"
+            oninput="apiKey=this.value">
+          <div style="color:#334155;font-size:9px">키는 로컬에서만 사용됩니다</div>
+        </div>
+      </div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column;padding:0;overflow:hidden">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${c},${c}44,transparent)"></div>
+      <div style="padding:14px 18px;border-bottom:1px solid #1e293b;display:flex;align-items:center;gap:12px">
+        <div style="width:32px;height:32px;background:linear-gradient(135deg,${c},${c}88);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:16px">🤖</div>
+        <div>
+          <div style="font-size:13px;font-weight:700">STRATEGOS AI Advisor</div>
+          <div style="font-size:9px;color:#64748b">McKinsey급 전략 분석 · 실시간 데이터 연동</div>
+        </div>
+        <div style="margin-left:auto;display:flex;gap:4px;align-items:center">
+          <div id="ai-dot" style="width:6px;height:6px;border-radius:50%;background:#10b981"></div>
+          <span id="ai-status" style="font-size:10px;color:#64748b">대기</span>
+        </div>
+      </div>
+      <div id="chat-box">
+        ${chatHistory.length===0?`<div style="margin:auto;text-align:center;color:#334155">
+          <div style="font-size:48px;margin-bottom:12px">🤖</div>
+          <div style="font-size:13px;color:#475569;line-height:2">STRATEGOS AI입니다.<br><span style="font-size:11px">${co.name||"귀사"}의 경영 데이터를 분석할 준비가 되었습니다.</span></div>
+        </div>`:bubbles}
+        <div id="chat-end"></div>
+      </div>
+      <div style="padding:12px 18px;border-top:1px solid #1e293b;display:flex;gap:10px">
+        <input id="chat-input" placeholder="경영 질문 입력 (예: 내년 성장 전략은?)" style="border-color:#1e293b">
+        <button id="chat-send" onclick="sendChatFromInput()" class="btn-primary" style="background:linear-gradient(135deg,${c},${c}88);padding:0 22px">전송</button>
+      </div>
+    </div>
+  </div>`;
+}
+
+async function sendChat(q){
+  if(!q.trim()||aiLoading) return;
+  chatHistory.push({role:"user",content:q});
+  aiLoading=true;
+  refreshTab();
+  const dot=document.getElementById("ai-dot"),st=document.getElementById("ai-status");
+  if(dot){dot.style.background="#f59e0b";dot.classList.add("pulsing");}
+  if(st) st.textContent="분석 중...";
+
+  let reply="";
+  if(!apiKey){
+    // 오프라인 폴백
+    reply=offlineAnalysis(q);
+  } else {
+    try{
+      const bm=ind().bm;
+      const sys=`당신은 STRATEGOS AI — 최고급 기업 경영 컨설턴트입니다.
+분석 기업: ${co.name||"미설정"} | 산업: ${co.industry}
+매출: ${fmtB(co.revenue)} | 마진: ${pct(co.margin)} | 성장: ${pct(co.growth)} | 이탈: ${pct(co.churn)}
+시장점유율: ${pct(co.market)} | R&D: ${pct(co.rd)} | FCF: ${fmtB(co.cashflow)}
+DCF 기업가치: ${dcfData?fmtB(dcfData.total):"미산출"} | BCG: ${Sim.bcg(co.market,co.growth).label}
+Porter 압력: ${Sim.porter5(porter).score.toFixed(1)}/10 | 업종 벤치 마진: ${bm.margin?pct(bm.margin):"N/A"}
+반드시 한국어로, McKinsey/BCG 수준의 구체적 수치와 인사이트를 포함하세요.`;
+      const res=await fetch("https://api.anthropic.com/v1/messages",{
+        method:"POST",
+        headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+        body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1200,system:sys,messages:[{role:"user",content:q}]})
+      });
+      const d=await res.json();
+      reply=(d.content||[]).map(b=>b.text||"").join("")||"[응답 없음]";
+    }catch(e){
+      reply="[API 오류] 오프라인 분석으로 전환합니다.\n\n"+offlineAnalysis(q);
+    }
+  }
+  chatHistory.push({role:"assistant",content:reply});
+  aiLoading=false;
+  refreshTab();
+  setTimeout(()=>{const el=document.getElementById("chat-end");if(el)el.scrollIntoView({behavior:"smooth"});},100);
+}
+
+function sendChatFromInput(){
+  const el=document.getElementById("chat-input");
+  if(el&&el.value.trim()) sendChat(el.value.trim());
+}
+
+// 오프라인 폴백 분석 (규칙 기반)
+function offlineAnalysis(q){
+  const bm=ind().bm, bcg=Sim.bcg(co.market,co.growth), pr=Sim.porter5(porter);
+  const marginDiff=((co.margin/bm.margin-1)*100).toFixed(1);
+  const growthDiff=((co.growth/bm.growth-1)*100).toFixed(1);
+  return `**[STRATEGOS 오프라인 분석]**\n\n**질문:** ${q}\n\n**현황 진단**\n· 영업마진 ${pct(co.margin)} — 업종 벤치마크 대비 ${marginDiff>0?"**+"+marginDiff+"%** 우위":"**"+marginDiff+"%** 열위"}\n· 성장률 ${pct(co.growth)} — 벤치마크 대비 ${growthDiff>0?"**+"+growthDiff+"%** 초과":"**"+growthDiff+"%** 미달"}\n· BCG 포지셔닝: **${bcg.label}** — ${bcg.desc}\n· Porter 경쟁 압력: **${pr.score.toFixed(1)}/10** (${pr.level})\n\n**전략적 권고사항**\n1. ${co.margin<bm.margin?"원가 구조 개선 — 운영 효율화로 마진 "+pct(bm.margin)+" 목표":"고마진 포지션 유지 — 프리미엄 전략 강화"}\n2. ${co.churn>bm.churn?"고객 이탈률 "+pct(co.churn)+" → "+pct(bm.churn)+" 목표 — CRM/NPS 강화 우선":"고객 유지 강점 활용 — 업셀링 기회 확대"}\n3. ${co.growth>bm.growth?"고성장 모멘텀 유지 — 시장 점유율 확대에 집중":"성장 회복 — 신규 시장/채널 개척 필요"}\n\n*[AI 키를 입력하면 Claude Sonnet 기반 심층 분석이 가능합니다]*`;
+}
+
+// ════════════════════════════════════════════════════════
+//  탭 4 — 보고서
+// ════════════════════════════════════════════════════════
+let reportText="",reportLoading=false;
+function renderReport(){
+  const c=col(), bcg=Sim.bcg(co.market,co.growth), pr=Sim.porter5(porter);
+  return `<div style="max-width:820px;margin:0 auto">
+    <div class="card" style="margin-bottom:20px">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${c},${c}44,transparent)"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div>
+          <div style="font-size:16px;font-weight:800">Executive Report 생성</div>
+          <div style="font-size:11px;color:#64748b;margin-top:2px">McKinsey 수준의 경영진 보고서를 AI가 자동 생성합니다</div>
+        </div>
+        <button onclick="genReport()" class="btn-primary" style="background:linear-gradient(135deg,${c},${c}88);padding:12px 28px;font-size:14px" ${reportLoading?"disabled":""}>
+          ${reportLoading?"⏳ 생성 중...":"📄 보고서 생성"}
+        </button>
+      </div>
+    </div>
+    <div class="report-header" style="margin-bottom:20px">
+      <div class="report-meta">Confidential — Executive Summary</div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px">
+        <div>
+          <div style="font-size:22px;font-weight:800">${co.name||"기업명 미입력"}</div>
+          <div style="font-size:12px;color:#64748b;margin-top:2px">${co.industry} · ${new Date().toLocaleDateString("ko-KR")} 기준</div>
+        </div>
+        <div style="text-align:right">
+          <div style="font-size:24px;font-weight:800;color:${c}">${dcfData?fmtB(dcfData.total):"산출 중"}</div>
+          <div style="font-size:10px;color:#64748b">DCF 기업가치</div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:18px">
+        ${[["매출",fmtB(co.revenue)],["영업마진",pct(co.margin)],["성장률",pct(co.growth)],["BCG",bcg.label.split(" ")[0]],["Porter",pr.score.toFixed(1)+"/10"]].map(([l,v])=>`
+          <div style="text-align:center;padding:8px;background:#0a0f1e;border-radius:6px">
+            <div style="font-size:9px;color:#475569;margin-bottom:3px">${l}</div>
+            <div style="font-size:12px;font-weight:700">${v}</div>
+          </div>`).join("")}
+      </div>
+    </div>
+    ${reportText?`<div class="card">
+      <div style="position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,${c},${c}44,transparent)"></div>
+      <div style="font-size:12px;font-weight:700;margin-bottom:14px;color:#64748b;letter-spacing:2px">AI GENERATED REPORT</div>
+      <div class="report-body" id="report-body">${reportText.replace(/\*\*(.*?)\*\*/g,"<strong>$1</strong>").replace(/\n/g,"<br>")}</div>
+    </div>`:""}
+  </div>`;
+}
+
+async function genReport(){
+  reportLoading=true; reportText=""; refreshTab();
+  const bcg=Sim.bcg(co.market,co.growth), pr=Sim.porter5(porter);
+  const prompt=`[기업 분석 보고서 작성]\n기업: ${co.name||"분석 대상"} | 산업: ${co.industry}\n매출: ${fmtB(co.revenue)} | 마진: ${pct(co.margin)} | 성장: ${pct(co.growth)}\nBCG: ${bcg.label} | Porter: ${pr.score.toFixed(1)}/10\nDCF: ${dcfData?fmtB(dcfData.total):"미산출"}\nSWOT 강점: ${swot?.S?.join(", ")||""}\n\n다음 구조로 경영진 보고서를 작성하세요:\n1. Executive Summary (3줄 핵심 요약)\n2. 현황 진단 (재무 건전성, 시장 포지셔닝)\n3. 핵심 리스크 3가지 (수치 근거 포함)\n4. 전략적 권고사항 3가지 (우선순위 순)\n5. 12개월 Action Plan\n6. KPI 목표치\n\nMcKinsey 방법론 + 구체적 수치 필수.`;
+
+  if(!apiKey){
+    reportText=offlineReport();
+    reportLoading=false; refreshTab(); return;
+  }
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","x-api-key":apiKey,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+      body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:1800,messages:[{role:"user",content:prompt}]})
+    });
+    const d=await res.json();
+    reportText=(d.content||[]).map(b=>b.text||"").join("")||offlineReport();
+  }catch(e){reportText=offlineReport();}
+  reportLoading=false; refreshTab();
+}
+
+function offlineReport(){
+  const bcg=Sim.bcg(co.market,co.growth),pr=Sim.porter5(porter),bm=ind().bm;
+  return `**1. Executive Summary**\n${co.name||"분석 대상 기업"}은 ${co.industry} 업종에서 매출 ${fmtB(co.revenue)}, 영업마진 ${pct(co.margin)}을 기록하며 ${Sim.bcg(co.market,co.growth).label} 포지션에 있습니다. DCF 기반 적정 기업가치는 ${dcfData?fmtB(dcfData.total):"미산출"}이며, 업종 벤치마크 대비 마진 ${co.margin>bm.margin?"우위":"열위"} 상태입니다.\n\n**2. 현황 진단**\n· 영업이익률 ${pct(co.margin)} — 업종 평균 ${bm.margin?pct(bm.margin):"N/A"} 대비 ${((co.margin/bm.margin-1)*100).toFixed(1)}%\n· 연간 성장률 ${pct(co.growth)} — 업종 평균 ${bm.growth?pct(bm.growth):"N/A"} 대비 ${((co.growth/bm.growth-1)*100).toFixed(1)}%\n· Porter 경쟁 압력 ${pr.score.toFixed(1)}/10 (${pr.level})\n\n**3. 핵심 리스크**\n1. ${co.churn>bm.churn?"고객이탈률 "+pct(co.churn)+" — 업종 벤치마크("+pct(bm.churn)+") 초과. CRM 투자 부족 가능성":"경쟁 압력 증가 — Porter 점수 "+pr.score.toFixed(1)+"/10으로 시장 방어 비용 증가 예상"}\n2. WACC ${pct(co.wacc)} 수준에서 금리 추가 상승 시 기업가치 하락 위험\n3. ${co.rd<.05?"낮은 R&D 투자("+pct(co.rd)+") — 중장기 기술 경쟁력 약화 위험":"기술 인재 확보 경쟁 심화 — R&D 비용 증가 압력"}\n\n**4. 전략적 권고사항**\n1. [최우선] ${co.margin<bm.margin?"원가 구조 재설계 — 운영 자동화로 마진 "+pct(bm.margin)+" 달성 목표":"고마진 사업 확대 — 프리미엄 제품/서비스 비중 확대"}\n2. [중기] 시장점유율 ${pct(co.market)} → ${pct(Math.min(.5,co.market*1.5))} 목표 — 핵심 세그먼트 집중 공략\n3. [장기] BCG ${bcg.label} 포지션 강화 — ${bcg.desc}\n\n**5. 12개월 Action Plan**\nQ1: 현황 진단 및 핵심 KPI 기준선 설정\nQ2: 운영 효율화 프로그램 실행 (목표: 마진 +2%p)\nQ3: 신규 고객 확보 채널 개발 및 이탈률 관리 강화\nQ4: 성과 측정 및 차년도 전략 수립\n\n**6. KPI 목표치**\n· 영업마진: ${pct(co.margin)} → ${pct(Math.min(.5,co.margin*1.15))} (+15%)\n· 고객이탈률: ${pct(co.churn)} → ${pct(Math.max(.02,co.churn*.8))} (-20%)\n· 시장점유율: ${pct(co.market)} → ${pct(Math.min(.5,co.market*1.3))} (+30%)\n\n*[Claude API 키 입력 시 더 심층적인 맞춤 보고서가 생성됩니다]*`;
+}
+
+// ════════════════════════════════════════════════════════
+//  이벤트 바인딩
+// ════════════════════════════════════════════════════════
+function attachEvents(){
+  // 대시보드 충격 슬라이더
+  const sr=document.getElementById("shock-range");
+  if(sr){
+    sr.oninput=function(){
+      scenarioShock=+this.value;
+      const sv=document.getElementById("shock-val");
+      if(sv){sv.textContent=(scenarioShock>0?"+":"")+scenarioShock+"%";sv.style.color=scenarioShock<0?"#ef4444":scenarioShock>0?"#10b981":"#64748b";}
+    };
+  }
+  // 시뮬레이션 슬라이더
+  const fields=[["sim-shock",null,"scenarioShock"],["sim-growth","growth"],["sim-margin","margin"],["sim-churn","churn"],["sim-wacc","wacc"]];
+  fields.forEach(([id,key])=>{
+    const el=document.getElementById(id);
+    if(!el) return;
+    el.oninput=function(){
+      const v=+this.value;
+      if(id==="sim-shock"){ scenarioShock=v; const sv=document.getElementById("sv-sim-shock"); if(sv){sv.textContent=(v>0?"+":"")+v+"%";sv.style.color=v<0?"#ef4444":v>0?"#10b981":"#64748b";} }
+      else{ co[key]=v; const sv=document.getElementById(`sv-${id}`); if(sv) sv.textContent=pct(v); }
+    };
+  });
+  // Porter 슬라이더
+  ["rivalry","newEntrants","subs","buyers","suppliers"].forEach(k=>{
+    const el=document.getElementById(`porter-${k}`);
+    if(!el) return;
+    el.oninput=function(){
+      porter[k]=+this.value;
+      const pv=document.getElementById(`pv-${k}`);
+      if(pv){pv.textContent=porter[k]+"/10";pv.style.color=porter[k]>6?"#ef4444":porter[k]>4?"#f59e0b":"#10b981";}
+    };
+    el.onchange=function(){ refreshTab(); };  // 놓았을 때만 전체 재렌더
+  });
+  // 채팅 엔터
+  const ci=document.getElementById("chat-input");
+  if(ci) ci.onkeydown=function(e){if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendChatFromInput();}};
+  // API 키
+  const ak=document.getElementById("api-key-input");
+  if(ak) ak.oninput=function(){apiKey=this.value;};
+}
+
+// ════════════════════════════════════════════════════════
+//  SETUP WIZARD
+// ════════════════════════════════════════════════════════
+let wizStep=0;
+const WIZ_STEPS=[
+  {title:"기업 기본 정보",fields:[
+    {l:"기업명",k:"name",type:"text",ph:"예: 스트라테고스 주식회사"},
+    {l:"산업군",k:"industry",type:"select"},
+  ]},
+  {title:"재무 데이터",fields:[
+    {l:"연간 매출 (원)",k:"revenue",type:"number",ph:"5000000000"},
+    {l:"잉여현금흐름 (원)",k:"cashflow",type:"number",ph:"800000000"},
+    {l:"영업이익률",k:"margin",type:"range",min:.01,max:.5,step:.005},
+    {l:"연간 성장률",k:"growth",type:"range",min:-.1,max:.5,step:.005},
+  ]},
+  {title:"시장 & 운영",fields:[
+    {l:"고객이탈률 (연간)",k:"churn",type:"range",min:.01,max:.4,step:.005},
+    {l:"시장점유율",k:"market",type:"range",min:.001,max:.5,step:.001},
+    {l:"R&D 투자 비중",k:"rd",type:"range",min:.01,max:.3,step:.005},
+    {l:"임직원 수",k:"employees",type:"number",ph:"320"},
+  ]},
+  {title:"재무 모델 설정",fields:[
+    {l:"WACC (자본비용)",k:"wacc",type:"range",min:.05,max:.20,step:.005},
+    {l:"터미널 성장률",k:"termGrowth",type:"range",min:.01,max:.05,step:.002},
+  ]},
+];
+
+function renderWizard(){
+  const step=WIZ_STEPS[wizStep], c=col();
+  // 닷 업데이트
+  WIZ_STEPS.forEach((_,i)=>{
+    const d=document.getElementById(`dot${i}`);
+    if(d) d.style.background=i<=wizStep?c:"#1e293b";
+  });
+  document.getElementById("wiz-step-label").textContent=`Step ${wizStep+1} / ${WIZ_STEPS.length}`;
+  document.getElementById("wiz-step-title").textContent=step.title;
+  const back=document.getElementById("wiz-back"),next=document.getElementById("wiz-next");
+  back.style.display=wizStep>0?"block":"none";
+  back.style.background=`linear-gradient(135deg,#334155,#1e293b)`;
+  next.style.background=`linear-gradient(135deg,${c},${c}88)`;
+  next.textContent=wizStep<WIZ_STEPS.length-1?"다음 →":"🚀 시뮬레이션 시작";
+
+  const fieldsEl=document.getElementById("wiz-fields");
+  fieldsEl.innerHTML=step.fields.map(f=>{
+    if(f.type==="text") return `<div class="wiz-field"><label>${f.l}</label><input type="text" id="wf-${f.k}" value="${co[f.k]||""}" placeholder="${f.ph||""}" style="border-color:${c}44"></div>`;
+    if(f.type==="number") return `<div class="wiz-field"><label>${f.l}<span style="color:#475569">${(co[f.k]||0).toLocaleString()}</span></label><input type="number" id="wf-${f.k}" value="${co[f.k]||0}" placeholder="${f.ph||""}" style="border-color:${c}44"></div>`;
+    if(f.type==="range") return `<div class="wiz-field"><label>${f.l}<span style="color:${c}">${pct(co[f.k])}</span></label><input type="range" id="wf-${f.k}" min="${f.min}" max="${f.max}" step="${f.step}" value="${co[f.k]}" style="accent-color:${c}" oninput="co['${f.k}']=+this.value;this.previousElementSibling.querySelector('span').textContent=pct(this.value)"></div>`;
+    if(f.type==="select") return `<div class="wiz-field"><label>${f.l}</label><div class="ind-grid">${Object.keys(INDUSTRIES).map(k=>{const ii=INDUSTRIES[k],act=co.industry===k;return `<button class="ind-btn" onclick="co.industry='${k}';renderWizard()" style="background:${act?ii.color+"33":"#0a0f1e"};border-color:${act?ii.color:"#1e293b"};color:${act?"#f1f5f9":"#64748b"}">${ii.icon} ${k}</button>`;}).join("")}</div></div>`;
+    return "";
+  }).join("");
+
+  // 이벤트
+  step.fields.forEach(f=>{
+    if(f.type==="text"||f.type==="number"){
+      const el=document.getElementById(`wf-${f.k}`);
+      if(el) el.oninput=function(){co[f.k]=f.type==="number"?+this.value:this.value;};
+    }
+  });
+}
+
+function wizNext(){
+  wizStep++;
+  if(wizStep>=WIZ_STEPS.length){ startApp(); return; }
+  renderWizard();
+}
+function wizBack(){
+  if(wizStep>0){wizStep--;renderWizard();}
+}
+function goSetup(){
+  document.getElementById("app").style.display="none";
+  document.getElementById("setup").style.display="flex";
+  renderWizard();
+}
+function startApp(){
+  document.getElementById("setup").style.display="none";
+  document.getElementById("app").style.display="flex";
+  runAll();
+  updateHeader();
+}
+
+// 초기 렌더
+renderWizard();
+</script>
+</body>
+</html>
